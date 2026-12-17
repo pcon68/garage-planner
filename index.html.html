@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Garage Floor Planner</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        .checkerboard {
+            background-color: #0f172a;
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans overflow-hidden select-none bg-slate-900 text-slate-100">
+
+    <!-- TOP TOOLBAR -->
+    <header class="h-14 bg-slate-800 border-b border-slate-700 flex items-center justify-between px-2 sm:px-4 z-20 shrink-0 gap-2 overflow-hidden">
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Mobile Drawer Button -->
+            <button id="mobileMenuBtn" class="md:hidden p-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 focus:outline-none flex items-center justify-center w-9 h-9">
+                <i class="fa-solid fa-bars text-base"></i>
+            </button>
+            <div class="bg-blue-600 text-white p-2 rounded-lg shrink-0 flex items-center justify-center w-9 h-9">
+                <i class="fa-solid fa-warehouse text-base"></i>
+            </div>
+            <div class="hidden sm:block">
+                <h1 class="font-bold text-sm leading-none text-slate-100">GaragePlanner</h1>
+                <span class="text-[10px] text-slate-400">2D Layout Tool</span>
+            </div>
+        </div>
+
+        <!-- Toolbar Buttons (Scrollable on small mobile screens) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 max-w-full">
+            <!-- Grid Controls -->
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-1 text-xs gap-1 shrink-0">
+                <button id="toggleGridBtn" class="px-2 py-1 rounded bg-slate-700 text-blue-400 font-medium flex items-center gap-1 text-xs">
+                    <i class="fa-solid fa-border-all"></i> <span class="hidden md:inline">Grid</span>
+                </button>
+                <select id="gridStepSelect" class="bg-slate-800 border border-slate-700 rounded px-1 py-0.5 text-xs text-slate-200 focus:outline-none font-mono">
+                </select>
+                <button id="toggleSnapBtn" class="px-2 py-1 rounded bg-slate-700 text-blue-400 font-medium flex items-center gap-1 text-xs">
+                    <i class="fa-solid fa-magnet"></i> <span class="hidden md:inline">Snap</span>
+                </button>
+                <!-- Dimension Tool Toggle Button -->
+                <button id="toggleDimensionToolBtn" class="px-2 py-1 rounded bg-slate-700 text-slate-300 font-medium flex items-center gap-1 text-xs hover:text-amber-400">
+                    <i class="fa-solid fa-ruler-combined text-amber-400"></i> <span class="hidden md:inline">Dimension</span>
+                </button>
+            </div>
+
+            <!-- View Controls -->
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-1 text-xs shrink-0">
+                <button id="zoomOutBtn" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-800 text-slate-300">
+                    <i class="fa-solid fa-minus"></i>
+                </button>
+                <span id="zoomLevelDisplay" class="px-1 font-mono text-slate-400 text-xs min-w-[36px] text-center">100%</span>
+                <button id="zoomInBtn" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-800 text-slate-300">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+                <button id="zoomResetBtn" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-800 text-slate-300" title="Fit to Screen">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
+            </div>
+
+            <!-- Undo / Redo -->
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-1 text-xs gap-0.5 shrink-0">
+                <button id="undoBtn" disabled class="w-7 h-7 flex items-center justify-center rounded text-slate-500 disabled:opacity-40">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+                <button id="redoBtn" disabled class="w-7 h-7 flex items-center justify-center rounded text-slate-500 disabled:opacity-40">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+
+            <!-- Save/Export -->
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="clearBtn" title="Clear All" class="p-1.5 w-7 h-7 flex items-center justify-center text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-lg">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+                <button id="exportJsonBtn" title="Save JSON" class="p-1.5 w-7 h-7 flex items-center justify-center text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg">
+                    <i class="fa-solid fa-file-export"></i>
+                </button>
+                <label title="Load Layout" class="p-1.5 w-7 h-7 flex items-center justify-center text-xs bg-slate-700 hover:bg-slate-650 text-slate-200 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-file-import"></i>
+                    <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                </label>
+                <button id="exportPngBtn" title="Export Image" class="p-1.5 w-7 h-7 flex items-center justify-center text-xs bg-blue-600 hover:bg-blue-500 text-white rounded-lg">
+                    <i class="fa-solid fa-download"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="flex-1 flex relative overflow-hidden h-[calc(100vh-3.5rem)]">
+
+        <!-- MOBILE OVERLAY BACKDROP -->
+        <div id="mobileBackdrop" class="fixed inset-0 bg-slate-950/70 z-30 hidden backdrop-blur-sm transition-opacity"></div>
+
+        <!-- LEFT SIDEBAR -->
+        <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-80 max-w-[85vw] bg-slate-800 border-r border-slate-700 flex flex-col z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out shrink-0 h-full shadow-2xl md:shadow-none">
+            <div class="flex border-b border-slate-700 bg-slate-850 shrink-0">
+                <button id="tabLibrary" class="flex-1 py-3 text-xs font-semibold border-b-2 border-blue-500 text-blue-400 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-boxes-stacked"></i> Library
+                </button>
+                <button id="tabSettings" class="flex-1 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-sliders"></i> Garage Setup
+                </button>
+                <button id="closeMobileSidebar" class="p-3 md:hidden text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <!-- LIBRARY PANEL -->
+            <div id="panelLibrary" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Preset Categories</span>
+                    <div class="grid grid-cols-2 gap-1.5" id="categoryFilters">
+                        <button data-cat="all" class="cat-btn active text-xs py-1.5 px-2 rounded bg-blue-600 text-white font-medium text-left">All</button>
+                        <button data-cat="vehicles" class="cat-btn text-xs py-1.5 px-2 rounded bg-slate-700 text-slate-300 font-medium text-left">Vehicles</button>
+                        <button data-cat="storage" class="cat-btn text-xs py-1.5 px-2 rounded bg-slate-700 text-slate-300 font-medium text-left">Storage</button>
+                        <button data-cat="appliances" class="cat-btn text-xs py-1.5 px-2 rounded bg-slate-700 text-slate-300 font-medium text-left">Tools & Gear</button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Click to Add Item</span>
+                    <div class="grid grid-cols-2 gap-2" id="presetItemsContainer"></div>
+                </div>
+
+                <hr class="border-slate-700">
+
+                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-700 space-y-2">
+                    <h3 class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-square-plus text-blue-400"></i> Custom Item Creator
+                    </h3>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 uppercase font-semibold">Name</label>
+                            <input type="text" id="customName" value="Custom Object" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 uppercase font-semibold">Shape</label>
+                            <select id="customShape" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                                <option value="rect">Rectangle / Square</option>
+                                <option value="circle">Circle / Round</option>
+                                <option value="triangle">Triangle</option>
+                                <option value="hexagon">Hexagon</option>
+                                <option value="lshape">L-Shape Corner</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-slate-400 uppercase font-semibold">Width (<span class="unit-label">m</span>)</label>
+                                <input type="number" id="customWidth" value="1.0" step="0.1" min="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-400 uppercase font-semibold">Depth (<span class="unit-label">m</span>)</label>
+                                <input type="number" id="customDepth" value="0.8" step="0.1" min="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 uppercase font-semibold">Color</label>
+                            <div class="flex items-center gap-2 mt-1">
+                                <input type="color" id="customColor" value="#3b82f6" class="w-8 h-6 bg-transparent border border-slate-700 rounded cursor-pointer">
+                                <span id="customColorHex" class="text-xs font-mono text-slate-400">#3b82f6</span>
+                            </div>
+                        </div>
+                        <button id="addCustomItemBtn" class="w-full bg-slate-700 hover:bg-slate-600 text-blue-400 text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-plus"></i> Add Custom Item
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GARAGE SETTINGS PANEL -->
+            <div id="panelSettings" class="flex-1 overflow-y-auto p-4 space-y-4 hidden">
+                <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider">Garage Dimensions</h3>
+                    <div>
+                        <label class="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Unit System</label>
+                        <div class="grid grid-cols-2 gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700">
+                            <button id="unitFeetBtn" class="py-1 rounded text-xs font-semibold text-slate-400">Feet (ft)</button>
+                            <button id="unitMetersBtn" class="py-1 rounded text-xs font-semibold bg-blue-600 text-white">Meters (m)</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 uppercase font-semibold">Width (<span class="unit-label">m</span>)</label>
+                            <input type="number" id="garageWidthInput" value="5.0" step="0.1" min="1" max="50" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-100 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 uppercase font-semibold">Depth (<span class="unit-label">m</span>)</label>
+                            <input type="number" id="garageDepthInput" value="2.5" step="0.1" min="1" max="50" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-100 font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Presets</label>
+                        <div class="space-y-1" id="garagePresetsContainer"></div>
+                    </div>
+                    <button id="applyGarageSizeBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs py-2 rounded-lg font-bold">
+                        Apply Dimensions
+                    </button>
+                </div>
+            </div>
+
+            <!-- SELECTION EDITING PANEL -->
+            <div id="selectionPanel" class="border-t border-slate-700 bg-slate-850 p-3 space-y-2 hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-blue-400 uppercase truncate" id="selectedItemTitle">Item Selected</span>
+                    <button id="deselectBtn" class="text-slate-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="grid grid-cols-4 gap-1">
+                    <button id="rotateCcwBtn" title="Rotate -45°" class="bg-slate-700 text-slate-200 py-1.5 rounded text-xs"><i class="fa-solid fa-rotate-left"></i></button>
+                    <button id="rotateCwBtn" title="Rotate +45°" class="bg-slate-700 text-slate-200 py-1.5 rounded text-xs"><i class="fa-solid fa-rotate-right"></i></button>
+                    <button id="duplicateBtn" title="Duplicate" class="bg-slate-700 text-slate-200 py-1.5 rounded text-xs"><i class="fa-regular fa-copy"></i></button>
+                    <button id="deleteBtn" title="Delete" class="bg-red-500/20 text-red-400 border border-red-500/30 py-1.5 rounded text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+                <div class="bg-slate-900/80 p-2 rounded border border-slate-700 space-y-1.5 text-[11px]">
+                    <div>
+                        <label class="text-slate-400">Name</label>
+                        <input type="text" id="editItemName" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-slate-100">
+                    </div>
+                    <div>
+                        <label class="text-slate-400">Shape</label>
+                        <select id="editItemShape" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-slate-100">
+                            <option value="rect">Rectangle / Square</option>
+                            <option value="circle">Circle / Round</option>
+                            <option value="triangle">Triangle</option>
+                            <option value="hexagon">Hexagon</option>
+                            <option value="lshape">L-Shape Corner</option>
+                            <option value="vehicle">Vehicle Body</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <div>
+                            <label class="text-slate-400">Width (<span class="unit-label">m</span>)</label>
+                            <input type="number" id="editItemWidth" step="0.05" min="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-0.5 font-mono text-slate-100">
+                        </div>
+                        <div>
+                            <label class="text-slate-400">Depth (<span class="unit-label">m</span>)</label>
+                            <input type="number" id="editItemDepth" step="0.05" min="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-0.5 font-mono text-slate-100">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="editItemColor" class="w-6 h-5 bg-transparent border border-slate-700 rounded cursor-pointer">
+                        <span id="editItemColorHex" class="font-mono text-slate-400 text-[10px]">#000000</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DIMENSION EDITING PANEL -->
+            <div id="dimensionPanel" class="border-t border-slate-700 bg-slate-850 p-3 space-y-2 hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-400 uppercase truncate">Dimension Line</span>
+                    <button id="deselectDimBtn" class="text-slate-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="bg-slate-900/80 p-2.5 rounded border border-slate-700 space-y-2 text-[11px]">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">Measured Distance:</span>
+                        <span id="dimLengthDisplay" class="font-mono font-bold text-amber-400 text-xs">0.00 m</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-tight">Drag either end handle on the canvas to adjust and snap to walls or object edges.</p>
+                    <button id="deleteDimBtn" class="w-full bg-red-500/20 text-red-400 border border-red-500/30 py-1.5 rounded text-xs font-semibold hover:bg-red-500/30 transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-trash-can"></i> Delete Dimension Line
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CANVAS WORKSPACE -->
+        <main class="flex-1 relative bg-slate-950 overflow-hidden flex items-center justify-center checkerboard touch-none" id="canvasViewport">
+            <canvas id="floorCanvas" class="shadow-2xl cursor-grab touch-none"></canvas>
+            <div class="absolute bottom-3 right-3 bg-slate-900/90 border border-slate-700/80 backdrop-blur rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300 flex items-center gap-3 z-10">
+                <div>Dim: <span id="infoGarageSize" class="text-blue-400 font-bold">5 × 2.5 m</span></div>
+                <div>Items: <span id="infoItemCount" class="text-emerald-400 font-bold">0</span></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+        const PRESET_ITEMS_METRIC = [
+            { id: 'compact_car', name: 'Compact Car', category: 'vehicles', width: 1.75, depth: 4.20, color: '#3b82f6', icon: 'fa-car-side', shape: 'vehicle' },
+            { id: 'sedan', name: 'Saloon / Sedan', category: 'vehicles', width: 1.85, depth: 4.70, color: '#1d4ed8', icon: 'fa-car', shape: 'vehicle' },
+            { id: 'suv', name: 'SUV / Crossover', category: 'vehicles', width: 1.95, depth: 4.90, color: '#0284c7', icon: 'fa-truck-pickup', shape: 'vehicle' },
+            { id: 'motorcycle', name: 'Motorbike', category: 'vehicles', width: 0.85, depth: 2.15, color: '#f97316', icon: 'fa-motorcycle', shape: 'rect' },
+            { id: 'workbench_large', name: 'Worktable', category: 'storage', width: 1.50, depth: 0.65, color: '#f59e0b', icon: 'fa-dumpster', shape: 'rect' },
+            { id: 'tool_chest', name: 'Tool Cabinet', category: 'storage', width: 0.90, depth: 0.50, color: '#ef4444', icon: 'fa-toolbox', shape: 'rect' },
+            { id: 'wall_rack', name: 'Storage Shelves', category: 'storage', width: 1.00, depth: 0.40, color: '#8b5cf6', icon: 'fa-layer-group', shape: 'rect' },
+            { id: 'fridge', name: 'Freezer / Fridge', category: 'appliances', width: 0.65, depth: 0.65, color: '#06b6d4', icon: 'fa-snowflake', shape: 'rect' },
+            { id: 'lawnmower', name: 'Lawn Mower', category: 'appliances', width: 0.55, depth: 1.10, color: '#10b981', icon: 'fa-scissors', shape: 'rect' },
+            { id: 'bicycle', name: 'Bicycle', category: 'appliances', width: 0.55, depth: 1.80, color: '#ec4899', icon: 'fa-bicycle', shape: 'rect' }
+        ];
+
+        let state = {
+            garageWidth: 5.0,
+            garageDepth: 2.5,
+            unit: 'm',
+            gridStep: 0.1,
+            showGrid: true,
+            snapToGrid: true,
+            dimensionToolActive: false,
+            dimensionStart: null,
+            items: [],
+            dimensions: [],
+            selectedItemId: null,
+            selectedDimensionId: null,
+            zoom: 1.0,
+            panOffset: { x: 0, y: 0 },
+            pixelsPerUnit: 80,
+            isDraggingItem: false,
+            isResizingItem: false,
+            isRotatingItem: false,
+            isDraggingDimensionHandle: false,
+            activeDimHandle: null, // 'p1' or 'p2'
+            isPanning: false,
+            isDrawingDimension: false,
+            dragStartPos: { x: 0, y: 0 },
+            itemStartRect: { x: 0, y: 0, w: 0, h: 0, r: 0 },
+            panStart: { x: 0, y: 0 },
+            activeHandle: null,
+            touchPinchDist: 0,
+            history: [],
+            historyIndex: -1
+        };
+
+        let viewport, canvas, ctx;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            viewport = document.getElementById('canvasViewport');
+            canvas = document.getElementById('floorCanvas');
+            ctx = canvas.getContext('2d');
+
+            initUIEvents();
+            initCanvas();
+            updateGridOptions();
+            updateGaragePresets();
+            renderPresetLibrary('all');
+            loadFromLocalStorage();
+            saveHistoryState();
+            resizeCanvasToFit();
+        });
+
+        function saveHistoryState() {
+            if (state.historyIndex < state.history.length - 1) {
+                state.history = state.history.slice(0, state.historyIndex + 1);
+            }
+            state.history.push(JSON.stringify({ items: state.items, dimensions: state.dimensions }));
+            state.historyIndex++;
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('undoBtn').disabled = state.historyIndex <= 0;
+            document.getElementById('redoBtn').disabled = state.historyIndex >= state.history.length - 1;
+        }
+
+        function undo() {
+            if (state.historyIndex > 0) {
+                state.historyIndex--;
+                const parsed = JSON.parse(state.history[state.historyIndex]);
+                if (Array.isArray(parsed)) {
+                    state.items = parsed;
+                    state.dimensions = [];
+                } else {
+                    state.items = parsed.items || [];
+                    state.dimensions = parsed.dimensions || [];
+                }
+                selectItem(null);
+                saveToLocalStorage();
+                draw();
+                updateUndoRedoButtons();
+            }
+        }
+
+        function redo() {
+            if (state.historyIndex < state.history.length - 1) {
+                state.historyIndex++;
+                const parsed = JSON.parse(state.history[state.historyIndex]);
+                if (Array.isArray(parsed)) {
+                    state.items = parsed;
+                    state.dimensions = [];
+                } else {
+                    state.items = parsed.items || [];
+                    state.dimensions = parsed.dimensions || [];
+                }
+                selectItem(null);
+                saveToLocalStorage();
+                draw();
+                updateUndoRedoButtons();
+            }
+        }
+
+        function initUIEvents() {
+            // Mobile Sidebar Toggle
+            const mobileBtn = document.getElementById('mobileMenuBtn');
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('mobileBackdrop');
+            const closeBtn = document.getElementById('closeMobileSidebar');
+
+            function toggleSidebar() {
+                sidebar.classList.toggle('-translate-x-full');
+                backdrop.classList.toggle('hidden');
+            }
+
+            mobileBtn.addEventListener('click', toggleSidebar);
+            closeBtn.addEventListener('click', toggleSidebar);
+            backdrop.addEventListener('click', toggleSidebar);
+
+            // Tabs
+            const tabLib = document.getElementById('tabLibrary');
+            const tabSet = document.getElementById('tabSettings');
+            const panelLib = document.getElementById('panelLibrary');
+            const panelSet = document.getElementById('panelSettings');
+
+            tabLib.addEventListener('click', () => {
+                tabLib.className = 'flex-1 py-3 text-xs font-semibold border-b-2 border-blue-500 text-blue-400 flex items-center justify-center gap-2';
+                tabSet.className = 'flex-1 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-2';
+                panelLib.classList.remove('hidden');
+                panelSet.classList.add('hidden');
+            });
+
+            tabSet.addEventListener('click', () => {
+                tabSet.className = 'flex-1 py-3 text-xs font-semibold border-b-2 border-blue-500 text-blue-400 flex items-center justify-center gap-2';
+                tabLib.className = 'flex-1 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-2';
+                panelSet.classList.remove('hidden');
+                panelLib.classList.add('hidden');
+            });
+
+            // Grid & Snap Buttons
+            document.getElementById('toggleGridBtn').addEventListener('click', (e) => {
+                state.showGrid = !state.showGrid;
+                e.currentTarget.classList.toggle('text-blue-400');
+                draw();
+            });
+
+            document.getElementById('toggleSnapBtn').addEventListener('click', (e) => {
+                state.snapToGrid = !state.snapToGrid;
+                e.currentTarget.classList.toggle('text-blue-400');
+            });
+
+            document.getElementById('toggleDimensionToolBtn').addEventListener('click', (e) => {
+                state.dimensionToolActive = !state.dimensionToolActive;
+                e.currentTarget.classList.toggle('bg-amber-600');
+                e.currentTarget.classList.toggle('text-white');
+                e.currentTarget.classList.toggle('bg-slate-700');
+                e.currentTarget.classList.toggle('text-slate-300');
+                canvas.style.cursor = state.dimensionToolActive ? 'crosshair' : 'default';
+            });
+
+            document.getElementById('gridStepSelect').addEventListener('change', (e) => {
+                state.gridStep = parseFloat(e.target.value);
+                draw();
+            });
+
+            // Zoom
+            document.getElementById('zoomInBtn').addEventListener('click', () => adjustZoom(0.15));
+            document.getElementById('zoomOutBtn').addEventListener('click', () => adjustZoom(-0.15));
+            document.getElementById('zoomResetBtn').addEventListener('click', resetZoomAndCenter);
+
+            // Undo / Redo
+            document.getElementById('undoBtn').addEventListener('click', undo);
+            document.getElementById('redoBtn').addEventListener('click', redo);
+
+            // Clear, Import, Export
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                state.items = [];
+                state.dimensions = [];
+                selectItem(null);
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            });
+
+            document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+            document.getElementById('importJsonInput').addEventListener('change', importJSON);
+            document.getElementById('exportPngBtn').addEventListener('click', exportPNG);
+
+            // Category Filters
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.cat-btn').forEach(b => b.className = 'cat-btn text-xs py-1.5 px-2 rounded bg-slate-700 text-slate-300 font-medium text-left');
+                    e.currentTarget.className = 'cat-btn active text-xs py-1.5 px-2 rounded bg-blue-600 text-white font-medium text-left';
+                    renderPresetLibrary(e.currentTarget.dataset.cat);
+                });
+            });
+
+            // Custom Item Creator
+            document.getElementById('customColor').addEventListener('input', (e) => {
+                document.getElementById('customColorHex').textContent = e.target.value;
+            });
+
+            document.getElementById('addCustomItemBtn').addEventListener('click', () => {
+                const name = document.getElementById('customName').value || 'Custom Item';
+                const shape = document.getElementById('customShape').value;
+                const width = parseFloat(document.getElementById('customWidth').value) || 1.0;
+                const depth = parseFloat(document.getElementById('customDepth').value) || 1.0;
+                const color = document.getElementById('customColor').value;
+
+                addItemToCanvas({ name, shape, width, depth, color, icon: 'fa-cube' });
+                if (window.innerWidth < 768) toggleSidebar();
+            });
+
+            // Unit System
+            document.getElementById('unitFeetBtn').addEventListener('click', () => setUnitSystem('ft'));
+            document.getElementById('unitMetersBtn').addEventListener('click', () => setUnitSystem('m'));
+            document.getElementById('applyGarageSizeBtn').addEventListener('click', applyGarageDimensions);
+
+            // Item Selection Panel Inputs
+            document.getElementById('deselectBtn').addEventListener('click', () => selectItem(null));
+            document.getElementById('rotateCcwBtn').addEventListener('click', () => rotateSelectedItem(-45));
+            document.getElementById('rotateCwBtn').addEventListener('click', () => rotateSelectedItem(45));
+            document.getElementById('duplicateBtn').addEventListener('click', duplicateSelectedItem);
+            document.getElementById('deleteBtn').addEventListener('click', deleteSelectedItem);
+
+            // Dimension Selection Panel Controls
+            document.getElementById('deselectDimBtn').addEventListener('click', () => selectItem(null));
+            document.getElementById('deleteDimBtn').addEventListener('click', deleteSelectedItem);
+
+            document.getElementById('editItemName').addEventListener('input', (e) => {
+                if (!state.selectedItemId) return;
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) { item.name = e.target.value; draw(); }
+            });
+            document.getElementById('editItemShape').addEventListener('change', (e) => {
+                if (!state.selectedItemId) return;
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) { item.shape = e.target.value; draw(); }
+            });
+            document.getElementById('editItemWidth').addEventListener('change', (e) => {
+                if (!state.selectedItemId) return;
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) { item.width = parseFloat(e.target.value) || 0.1; draw(); }
+            });
+            document.getElementById('editItemDepth').addEventListener('change', (e) => {
+                if (!state.selectedItemId) return;
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) { item.depth = parseFloat(e.target.value) || 0.1; draw(); }
+            });
+            document.getElementById('editItemColor').addEventListener('input', (e) => {
+                if (!state.selectedItemId) return;
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) { item.color = e.target.value; document.getElementById('editItemColorHex').textContent = item.color; draw(); }
+            });
+
+            // Keyboard Shortcuts
+            window.addEventListener('keydown', (e) => {
+                if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) redo(); else undo();
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                    e.preventDefault();
+                    redo();
+                } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                    deleteSelectedItem();
+                } else if (e.key.toLowerCase() === 'r') {
+                    rotateSelectedItem(45);
+                }
+            });
+        }
+
+        function updateGridOptions() {
+            const select = document.getElementById('gridStepSelect');
+            select.innerHTML = '';
+            const opts = state.unit === 'm'
+                ? [{ v: 0.1, l: '0.1m' }, { v: 0.2, l: '0.2m' }, { v: 0.5, l: '0.5m' }, { v: 1.0, l: '1.0m' }]
+                : [{ v: 0.25, l: '3in' }, { v: 0.5, l: '6in' }, { v: 1.0, l: '1ft' }, { v: 2.0, l: '2ft' }];
+            opts.forEach(o => {
+                const el = document.createElement('option');
+                el.value = o.v;
+                el.textContent = o.l;
+                if (Math.abs(o.v - state.gridStep) < 0.01) el.selected = true;
+                select.appendChild(el);
+            });
+            state.gridStep = parseFloat(select.value);
+        }
+
+        function setUnitSystem(unit) {
+            if (state.unit === unit) return;
+            const factor = unit === 'ft' ? 3.28084 : (1 / 3.28084);
+            state.unit = unit;
+            state.garageWidth = parseFloat((state.garageWidth * factor).toFixed(1));
+            state.garageDepth = parseFloat((state.garageDepth * factor).toFixed(1));
+
+            document.getElementById('garageWidthInput').value = state.garageWidth;
+            document.getElementById('garageDepthInput').value = state.garageDepth;
+
+            state.items.forEach(i => {
+                i.x = parseFloat((i.x * factor).toFixed(2));
+                i.y = parseFloat((i.y * factor).toFixed(2));
+                i.width = parseFloat((i.width * factor).toFixed(2));
+                i.depth = parseFloat((i.depth * factor).toFixed(2));
+            });
+
+            state.dimensions.forEach(d => {
+                d.x1 = parseFloat((d.x1 * factor).toFixed(2));
+                d.y1 = parseFloat((d.y1 * factor).toFixed(2));
+                d.x2 = parseFloat((d.x2 * factor).toFixed(2));
+                d.y2 = parseFloat((d.y2 * factor).toFixed(2));
+            });
+
+            document.getElementById('unitFeetBtn').className = unit === 'ft' ? 'py-1 rounded text-xs font-semibold bg-blue-600 text-white' : 'py-1 rounded text-xs font-semibold text-slate-400';
+            document.getElementById('unitMetersBtn').className = unit === 'm' ? 'py-1 rounded text-xs font-semibold bg-blue-600 text-white' : 'py-1 rounded text-xs font-semibold text-slate-400';
+
+            document.querySelectorAll('.unit-label').forEach(el => el.textContent = unit);
+            updateGridOptions();
+            updateGaragePresets();
+            renderPresetLibrary('all');
+            resetZoomAndCenter();
+            draw();
+        }
+
+        function updateGaragePresets() {
+            const container = document.getElementById('garagePresetsContainer');
+            container.innerHTML = '';
+            const presets = state.unit === 'm'
+                ? [{ name: 'Single (5m × 2.5m)', w: 5.0, d: 2.5 }, { name: 'Large Single (6m × 3m)', w: 6.0, d: 3.0 }, { name: 'Double (6m × 6m)', w: 6.0, d: 6.0 }]
+                : [{ name: 'Single (16ft × 8ft)', w: 16.0, d: 8.0 }, { name: 'Double (20ft × 20ft)', w: 20.0, d: 20.0 }];
+
+            presets.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left bg-slate-800 text-slate-300 px-2 py-1 rounded text-xs border border-slate-700 flex justify-between';
+                btn.innerHTML = `<span>${p.name}</span> <i class="fa-solid fa-chevron-right text-[10px]"></i>`;
+                btn.addEventListener('click', () => {
+                    state.garageWidth = p.w;
+                    state.garageDepth = p.d;
+                    document.getElementById('garageWidthInput').value = p.w;
+                    document.getElementById('garageDepthInput').value = p.d;
+                    applyGarageDimensions();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function applyGarageDimensions() {
+            const w = parseFloat(document.getElementById('garageWidthInput').value);
+            const d = parseFloat(document.getElementById('garageDepthInput').value);
+            if (!isNaN(w) && w > 0 && !isNaN(d) && d > 0) {
+                state.garageWidth = w;
+                state.garageDepth = d;
+                resetZoomAndCenter();
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            }
+        }
+
+        function renderPresetLibrary(cat) {
+            const container = document.getElementById('presetItemsContainer');
+            container.innerHTML = '';
+            const filtered = cat === 'all' ? PRESET_ITEMS_METRIC : PRESET_ITEMS_METRIC.filter(i => i.category === cat);
+
+            filtered.forEach(p => {
+                const w = state.unit === 'ft' ? (p.width * 3.28084) : p.width;
+                const d = state.unit === 'ft' ? (p.depth * 3.28084) : p.depth;
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-800 border border-slate-700/80 rounded p-2 cursor-pointer flex flex-col justify-between';
+                card.innerHTML = `
+                    <div class="flex items-center gap-1.5 mb-1">
+                        <i class="fa-solid ${p.icon} text-xs" style="color: ${p.color}"></i>
+                        <span class="text-xs font-semibold text-slate-200 truncate">${p.name}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 font-mono">${w.toFixed(1)} × ${d.toFixed(1)} ${state.unit}</div>
+                `;
+
+                card.addEventListener('click', () => {
+                    addItemToCanvas({ name: p.name, width: parseFloat(w.toFixed(2)), depth: parseFloat(d.toFixed(2)), color: p.color, icon: p.icon, shape: p.shape });
+                    if (window.innerWidth < 768) {
+                        document.getElementById('sidebar').classList.add('-translate-x-full');
+                        document.getElementById('mobileBackdrop').classList.add('hidden');
+                    }
+                });
+
+                container.appendChild(card);
+            });
+        }
+
+        function addItemToCanvas(data) {
+            const centerX = (state.garageWidth - data.width) / 2;
+            const centerY = (state.garageDepth - data.depth) / 2;
+
+            const newItem = {
+                id: 'item_' + Date.now(),
+                name: data.name,
+                x: Math.max(0, centerX),
+                y: Math.max(0, centerY),
+                width: data.width,
+                depth: data.depth,
+                rotation: 0,
+                color: data.color || '#3b82f6',
+                icon: data.icon || 'fa-cube',
+                shape: data.shape || 'rect'
+            };
+            state.items.push(newItem);
+            selectItem(newItem.id);
+            saveToLocalStorage();
+            saveHistoryState();
+            draw();
+        }
+
+        function selectItem(id, isDimension = false) {
+            const itemPanel = document.getElementById('selectionPanel');
+            const dimPanel = document.getElementById('dimensionPanel');
+
+            if (isDimension) {
+                state.selectedDimensionId = id;
+                state.selectedItemId = null;
+                itemPanel.classList.add('hidden');
+                if (id) {
+                    const dim = state.dimensions.find(d => d.id === id);
+                    if (dim) {
+                        const dist = Math.hypot(dim.x2 - dim.x1, dim.y2 - dim.y1);
+                        document.getElementById('dimLengthDisplay').textContent = `${dist.toFixed(2)} ${state.unit}`;
+                        dimPanel.classList.remove('hidden');
+                    }
+                } else {
+                    dimPanel.classList.add('hidden');
+                }
+            } else {
+                state.selectedItemId = id;
+                state.selectedDimensionId = null;
+                dimPanel.classList.add('hidden');
+                if (id) {
+                    const item = state.items.find(i => i.id === id);
+                    if (item) {
+                        document.getElementById('selectedItemTitle').textContent = item.name;
+                        document.getElementById('editItemName').value = item.name;
+                        document.getElementById('editItemShape').value = item.shape || 'rect';
+                        document.getElementById('editItemWidth').value = item.width.toFixed(2);
+                        document.getElementById('editItemDepth').value = item.depth.toFixed(2);
+                        document.getElementById('editItemColor').value = item.color;
+                        document.getElementById('editItemColorHex').textContent = item.color;
+                        itemPanel.classList.remove('hidden');
+                    }
+                } else {
+                    itemPanel.classList.add('hidden');
+                }
+            }
+            draw();
+        }
+
+        function rotateSelectedItem(deg) {
+            if (!state.selectedItemId) return;
+            const item = state.items.find(i => i.id === state.selectedItemId);
+            if (item) {
+                item.rotation = (item.rotation + deg + 360) % 360;
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            }
+        }
+
+        function duplicateSelectedItem() {
+            if (!state.selectedItemId) return;
+            const item = state.items.find(i => i.id === state.selectedItemId);
+            if (item) {
+                const dup = { ...item, id: 'item_' + Date.now(), x: item.x + 0.2, y: item.y + 0.2 };
+                state.items.push(dup);
+                selectItem(dup.id);
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            }
+        }
+
+        function deleteSelectedItem() {
+            if (state.selectedItemId) {
+                state.items = state.items.filter(i => i.id !== state.selectedItemId);
+                selectItem(null);
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            } else if (state.selectedDimensionId) {
+                state.dimensions = state.dimensions.filter(d => d.id !== state.selectedDimensionId);
+                selectItem(null);
+                saveToLocalStorage();
+                saveHistoryState();
+                draw();
+            }
+        }
+
+        function initCanvas() {
+            window.addEventListener('resize', resizeCanvasToFit);
+
+            // Responsive Observer for workspace size changes
+            if (window.ResizeObserver && viewport) {
+                const ro = new ResizeObserver(() => {
+                    resizeCanvasToFit();
+                });
+                ro.observe(viewport);
+            }
+
+            // Mouse Events
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const cx = e.clientX - rect.left;
+                const cy = e.clientY - rect.top;
+                processDown(cx, cy, e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const cx = e.clientX - rect.left;
+                const cy = e.clientY - rect.top;
+                processMove(cx, cy, e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mouseup', () => {
+                processUp();
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+                adjustZoomAtPoint(zoomFactor, e.clientX, e.clientY);
+            }, { passive: false });
+
+            // Touch Events
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    const rect = canvas.getBoundingClientRect();
+                    const touch = e.touches[0];
+                    processDown(touch.clientX - rect.left, touch.clientY - rect.top, touch.clientX, touch.clientY);
+                } else if (e.touches.length === 2) {
+                    state.touchPinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) {
+                    const rect = canvas.getBoundingClientRect();
+                    const touch = e.touches[0];
+                    processMove(touch.clientX - rect.left, touch.clientY - rect.top, touch.clientX, touch.clientY);
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    if (state.touchPinchDist > 0) {
+                        const factor = dist / state.touchPinchDist;
+                        adjustZoom(factor > 1 ? 0.05 : -0.05);
+                    }
+                    state.touchPinchDist = dist;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', () => {
+                state.touchPinchDist = 0;
+                processUp();
+            });
+        }
+
+        function resizeCanvasToFit() {
+            if (!viewport || !canvas) return;
+            const newW = viewport.clientWidth;
+            const newH = viewport.clientHeight;
+            if (canvas.width !== newW || canvas.height !== newH) {
+                canvas.width = newW;
+                canvas.height = newH;
+                draw();
+            }
+        }
+
+        function processUp() {
+            if (state.isDrawingDimension) {
+                const temp = state.currentDimensionTemp;
+                const dist = Math.hypot(temp.x2 - temp.x1, temp.y2 - temp.y1);
+                if (dist > 0.05) {
+                    const newDim = {
+                        id: 'dim_' + Date.now(),
+                        x1: temp.x1,
+                        y1: temp.y1,
+                        x2: temp.x2,
+                        y2: temp.y2
+                    };
+                    state.dimensions.push(newDim);
+                    selectItem(newDim.id, true);
+                    saveToLocalStorage();
+                    saveHistoryState();
+                }
+                state.isDrawingDimension = false;
+                state.currentDimensionTemp = null;
+                draw();
+                return;
+            }
+
+            if (state.isDraggingItem || state.isResizingItem || state.isRotatingItem || state.isDraggingDimensionHandle) {
+                saveToLocalStorage();
+                saveHistoryState();
+            }
+            state.isDraggingItem = false;
+            state.isResizingItem = false;
+            state.isRotatingItem = false;
+            state.isDraggingDimensionHandle = false;
+            state.activeDimHandle = null;
+            state.isPanning = false;
+            state.activeHandle = null;
+        }
+
+        function drawDimensionLine(d, isTemp = false) {
+            const p1 = garageToCanvasCoords(d.x1, d.y1);
+            const p2 = garageToCanvasCoords(d.x2, d.y2);
+            const isSel = d.id === state.selectedDimensionId;
+
+            const dist = Math.hypot(d.x2 - d.x1, d.y2 - d.y1);
+            if (dist < 0.01) return;
+
+            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+
+            ctx.save();
+            ctx.strokeStyle = isSel ? '#f59e0b' : (isTemp ? '#fbbf24' : '#f59e0b');
+            ctx.lineWidth = isSel ? 2.5 : (isTemp ? 1.5 : 2);
+            if (isTemp) ctx.setLineDash([4, 4]);
+
+            // Main Line
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+
+            // End Caps / Ticks
+            const capSize = 6;
+            ctx.beginPath();
+            ctx.moveTo(p1.x - capSize * Math.sin(angle), p1.y + capSize * Math.cos(angle));
+            ctx.lineTo(p1.x + capSize * Math.sin(angle), p1.y - capSize * Math.cos(angle));
+            ctx.moveTo(p2.x - capSize * Math.sin(angle), p2.y + capSize * Math.cos(angle));
+            ctx.lineTo(p2.x + capSize * Math.sin(angle), p2.y - capSize * Math.cos(angle));
+            ctx.stroke();
+
+            // Interactive Endpoint Handles for Selected Dimension
+            if (isSel) {
+                [p1, p2].forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                });
+            }
+
+            // Text Badge
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
+            const textStr = `${dist.toFixed(2)} ${state.unit}`;
+
+            ctx.font = '700 11px Inter, sans-serif';
+            const textWidth = ctx.measureText(textStr).width;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(midX - textWidth / 2 - 4, midY - 8, textWidth + 8, 16);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(midX - textWidth / 2 - 4, midY - 8, textWidth + 8, 16);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(textStr, midX, midY);
+
+            ctx.restore();
+        }
+
+        function draw() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const origin = garageToCanvasCoords(0, 0);
+            const pxW = state.garageWidth * state.pixelsPerUnit * state.zoom;
+            const pxH = state.garageDepth * state.pixelsPerUnit * state.zoom;
+
+            // Floor
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(origin.x, origin.y, pxW, pxH);
+
+            // Grid
+            if (state.showGrid) {
+                ctx.strokeStyle = '#273549';
+                ctx.lineWidth = 1;
+                for (let x = 0; x <= state.garageWidth; x += state.gridStep) {
+                    const px = origin.x + (x * state.pixelsPerUnit * state.zoom);
+                    ctx.beginPath(); ctx.moveTo(px, origin.y); ctx.lineTo(px, origin.y + pxH); ctx.stroke();
+                }
+                for (let y = 0; y <= state.garageDepth; y += state.gridStep) {
+                    const py = origin.y + (y * state.pixelsPerUnit * state.zoom);
+                    ctx.beginPath(); ctx.moveTo(origin.x, py); ctx.lineTo(origin.x + pxW, py); ctx.stroke();
+                }
+            }
+
+            // Outline
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(origin.x, origin.y, pxW, pxH);
+
+            // Items
+            state.items.forEach(item => {
+                const pos = garageToCanvasCoords(item.x, item.y);
+                const w = item.width * state.pixelsPerUnit * state.zoom;
+                const h = item.depth * state.pixelsPerUnit * state.zoom;
+                const isSel = item.id === state.selectedItemId;
+
+                ctx.save();
+                ctx.translate(pos.x + w / 2, pos.y + h / 2);
+                ctx.rotate((item.rotation * Math.PI) / 180);
+
+                ctx.fillStyle = item.color;
+                ctx.globalAlpha = 0.85;
+
+                ctx.beginPath();
+                const shapeType = item.shape || 'rect';
+
+                if (shapeType === 'circle') {
+                    ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+                } else if (shapeType === 'triangle') {
+                    ctx.moveTo(0, -h / 2);
+                    ctx.lineTo(w / 2, h / 2);
+                    ctx.lineTo(-w / 2, h / 2);
+                    ctx.closePath();
+                } else if (shapeType === 'hexagon') {
+                    const rx = w / 2;
+                    const ry = h / 2;
+                    for (let i = 0; i < 6; i++) {
+                        const angle = (i * Math.PI) / 3;
+                        const px = rx * Math.cos(angle);
+                        const py = ry * Math.sin(angle);
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                } else if (shapeType === 'lshape') {
+                    ctx.moveTo(-w / 2, -h / 2);
+                    ctx.lineTo(w / 2, -h / 2);
+                    ctx.lineTo(w / 2, 0);
+                    ctx.lineTo(0, 0);
+                    ctx.lineTo(0, h / 2);
+                    ctx.lineTo(-w / 2, h / 2);
+                    ctx.closePath();
+                } else if (shapeType === 'vehicle') {
+                    const r = Math.min(w, h) * 0.25;
+                    ctx.roundRect(-w / 2, -h / 2, w, h, r);
+                } else {
+                    ctx.rect(-w / 2, -h / 2, w, h);
+                }
+
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+
+                ctx.strokeStyle = isSel ? '#38bdf8' : 'rgba(255,255,255,0.4)';
+                ctx.lineWidth = isSel ? 2 : 1;
+                ctx.stroke();
+
+                // Text label
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '600 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.name, 0, 0);
+
+                if (isSel) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.lineWidth = 1.5;
+
+                    const handles = [
+                        { id: 'tl', x: -w / 2, y: -h / 2 },
+                        { id: 'tr', x: w / 2, y: -h / 2 },
+                        { id: 'br', x: w / 2, y: h / 2 },
+                        { id: 'bl', x: -w / 2, y: h / 2 },
+                        { id: 'r', x: w / 2, y: 0 },
+                        { id: 'b', x: 0, y: h / 2 }
+                    ];
+
+                    handles.forEach(hnd => {
+                        ctx.beginPath();
+                        ctx.arc(hnd.x, hnd.y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                    });
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, -h / 2);
+                    ctx.lineTo(0, -h / 2 - 20);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(0, -h / 2 - 24, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            });
+
+            // Dimensions
+            state.dimensions.forEach(d => drawDimensionLine(d));
+            if (state.currentDimensionTemp) {
+                drawDimensionLine(state.currentDimensionTemp, true);
+            }
+
+            document.getElementById('infoGarageSize').textContent = `${state.garageWidth} × ${state.garageDepth} ${state.unit}`;
+            document.getElementById('infoItemCount').textContent = state.items.length;
+        }
+
+        // ==========================================
+        // CANVAS COORDINATE & ZOOM UTILITIES
+        // ==========================================
+
+        function resetZoomAndCenter() {
+            if (!viewport) return;
+            const vw = viewport.clientWidth || 800;
+            const vh = viewport.clientHeight || 600;
+
+            const margin = 60;
+            const scaleX = (vw - margin * 2) / state.garageWidth;
+            const scaleY = (vh - margin * 2) / state.garageDepth;
+            const basePx = Math.min(scaleX, scaleY);
+
+            state.pixelsPerUnit = Math.max(20, Math.min(basePx, 150));
+            state.zoom = 1.0;
+
+            const pxW = state.garageWidth * state.pixelsPerUnit;
+            const pxH = state.garageDepth * state.pixelsPerUnit;
+
+            state.panOffset = {
+                x: (vw - pxW) / 2,
+                y: (vh - pxH) / 2
+            };
+
+            document.getElementById('zoomLevelDisplay').textContent = '100%';
+            draw();
+        }
+
+        function adjustZoom(delta) {
+            const oldZoom = state.zoom;
+            state.zoom = Math.max(0.3, Math.min(4.0, state.zoom + delta));
+
+            if (viewport) {
+                const cx = viewport.clientWidth / 2;
+                const cy = viewport.clientHeight / 2;
+                state.panOffset.x = cx - (cx - state.panOffset.x) * (state.zoom / oldZoom);
+                state.panOffset.y = cy - (cy - state.panOffset.y) * (state.zoom / oldZoom);
+            }
+
+            document.getElementById('zoomLevelDisplay').textContent = Math.round(state.zoom * 100) + '%';
+            draw();
+        }
+
+        function adjustZoomAtPoint(factor, clientX, clientY) {
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const cx = clientX - rect.left;
+            const cy = clientY - rect.top;
+
+            const oldZoom = state.zoom;
+            const newZoom = Math.max(0.3, Math.min(4.0, state.zoom * factor));
+            state.zoom = newZoom;
+
+            state.panOffset.x = cx - (cx - state.panOffset.x) * (newZoom / oldZoom);
+            state.panOffset.y = cy - (cy - state.panOffset.y) * (newZoom / oldZoom);
+
+            document.getElementById('zoomLevelDisplay').textContent = Math.round(state.zoom * 100) + '%';
+            draw();
+        }
+
+        function garageToCanvasCoords(gx, gy) {
+            return {
+                x: state.panOffset.x + (gx * state.pixelsPerUnit * state.zoom),
+                y: state.panOffset.y + (gy * state.pixelsPerUnit * state.zoom)
+            };
+        }
+
+        function canvasToGarageCoords(cx, cy) {
+            return {
+                x: (cx - state.panOffset.x) / (state.pixelsPerUnit * state.zoom),
+                y: (cy - state.panOffset.y) / (state.pixelsPerUnit * state.zoom)
+            };
+        }
+
+        function snapValue(val) {
+            if (!state.snapToGrid || state.gridStep <= 0) return val;
+            return Math.round(val / state.gridStep) * state.gridStep;
+        }
+
+        // Snap coordinates to nearby object edges, corners, centers, or garage walls
+        function snapToObjectsAndWalls(gPos) {
+            const snapThreshold = 0.25 / (state.zoom); // Threshold in garage units
+            let bestX = gPos.x;
+            let bestY = gPos.y;
+            let minDistX = snapThreshold;
+            let minDistY = snapThreshold;
+
+            // 1. Collect Key Wall X & Y coordinates
+            const xTargets = [0, state.garageWidth, state.garageWidth / 2];
+            const yTargets = [0, state.garageDepth, state.garageDepth / 2];
+
+            // 2. Collect Object Corner, Edge, and Center X & Y coordinates
+            state.items.forEach(item => {
+                xTargets.push(item.x, item.x + item.width, item.x + item.width / 2);
+                yTargets.push(item.y, item.y + item.depth, item.y + item.depth / 2);
+            });
+
+            // Find nearest X snap target
+            xTargets.forEach(tx => {
+                const diff = Math.abs(gPos.x - tx);
+                if (diff < minDistX) {
+                    minDistX = diff;
+                    bestX = tx;
+                }
+            });
+
+            // Find nearest Y snap target
+            yTargets.forEach(ty => {
+                const diff = Math.abs(gPos.y - ty);
+                if (diff < minDistY) {
+                    minDistY = diff;
+                    bestY = ty;
+                }
+            });
+
+            // Fallback to standard grid snapping if no object snap was triggered
+            if (bestX === gPos.x && state.snapToGrid) bestX = snapValue(gPos.x);
+            if (bestY === gPos.y && state.snapToGrid) bestY = snapValue(gPos.y);
+
+            return { x: bestX, y: bestY };
+        }
+
+        // ==========================================
+        // MOUSE & TOUCH INTERACTION ENGINE
+        // ==========================================
+
+        function getHandleAtPosition(cx, cy, item) {
+            const pos = garageToCanvasCoords(item.x, item.y);
+            const w = item.width * state.pixelsPerUnit * state.zoom;
+            const h = item.depth * state.pixelsPerUnit * state.zoom;
+            const rad = ((item.rotation || 0) * Math.PI) / 180;
+
+            // Rotate mouse point back relative to item center
+            const centerX = pos.x + w / 2;
+            const centerY = pos.y + h / 2;
+            const dx = cx - centerX;
+            const dy = cy - centerY;
+
+            const rx = dx * Math.cos(-rad) - dy * Math.sin(-rad);
+            const ry = dx * Math.sin(-rad) + dy * Math.cos(-rad);
+
+            const hitRadius = 12;
+
+            // Rotation handle
+            const rotY = -h / 2 - 24;
+            if (Math.hypot(rx - 0, ry - rotY) <= hitRadius) return 'rot';
+
+            // Resize handles
+            const handles = [
+                { id: 'tl', x: -w / 2, y: -h / 2 },
+                { id: 'tr', x: w / 2, y: -h / 2 },
+                { id: 'br', x: w / 2, y: h / 2 },
+                { id: 'bl', x: -w / 2, y: h / 2 },
+                { id: 'r', x: w / 2, y: 0 },
+                { id: 'b', x: 0, y: h / 2 }
+            ];
+
+            for (const hnd of handles) {
+                if (Math.hypot(rx - hnd.x, ry - hnd.y) <= hitRadius) {
+                    return hnd.id;
+                }
+            }
+
+            return null;
+        }
+
+        function processDown(cx, cy, clientX, clientY) {
+            const gPos = canvasToGarageCoords(cx, cy);
+
+            // Dimension tool mode (with object/wall edge snapping)
+            if (state.dimensionToolActive) {
+                state.isDrawingDimension = true;
+                const snapped = snapToObjectsAndWalls(gPos);
+                state.currentDimensionTemp = { x1: snapped.x, y1: snapped.y, x2: snapped.x, y2: snapped.y };
+                draw();
+                return;
+            }
+
+            // Check if clicking interactive handles of selected dimension line
+            if (state.selectedDimensionId) {
+                const selDim = state.dimensions.find(d => d.id === state.selectedDimensionId);
+                if (selDim) {
+                    const p1 = garageToCanvasCoords(selDim.x1, selDim.y1);
+                    const p2 = garageToCanvasCoords(selDim.x2, selDim.y2);
+                    const hitRadius = 12;
+
+                    if (Math.hypot(cx - p1.x, cy - p1.y) <= hitRadius) {
+                        state.isDraggingDimensionHandle = true;
+                        state.activeDimHandle = 'p1';
+                        return;
+                    } else if (Math.hypot(cx - p2.x, cy - p2.y) <= hitRadius) {
+                        state.isDraggingDimensionHandle = true;
+                        state.activeDimHandle = 'p2';
+                        return;
+                    }
+                }
+            }
+
+            // Check if clicking resize/rotation handle of selected item
+            if (state.selectedItemId) {
+                const selItem = state.items.find(i => i.id === state.selectedItemId);
+                if (selItem) {
+                    const handle = getHandleAtPosition(cx, cy, selItem);
+                    if (handle) {
+                        state.activeHandle = handle;
+                        state.dragStartPos = { x: gPos.x, y: gPos.y };
+                        state.itemStartRect = {
+                            x: selItem.x,
+                            y: selItem.y,
+                            w: selItem.width,
+                            h: selItem.depth,
+                            r: selItem.rotation || 0
+                        };
+
+                        if (handle === 'rot') {
+                            state.isRotatingItem = true;
+                        } else {
+                            state.isResizingItem = true;
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Check clicked item
+            let clickedItem = null;
+            for (let i = state.items.length - 1; i >= 0; i--) {
+                const item = state.items[i];
+                if (gPos.x >= item.x && gPos.x <= item.x + item.width &&
+                    gPos.y >= item.y && gPos.y <= item.y + item.depth) {
+                    clickedItem = item;
+                    break;
+                }
+            }
+
+            if (clickedItem) {
+                selectItem(clickedItem.id);
+                state.isDraggingItem = true;
+                state.dragStartPos = { x: gPos.x, y: gPos.y };
+                state.itemStartRect = { x: clickedItem.x, y: clickedItem.y };
+                canvas.style.cursor = 'grabbing';
+                return;
+            }
+
+            // Check clicked dimension line
+            let clickedDim = null;
+            for (let i = state.dimensions.length - 1; i >= 0; i--) {
+                const d = state.dimensions[i];
+                const p1 = garageToCanvasCoords(d.x1, d.y1);
+                const p2 = garageToCanvasCoords(d.x2, d.y2);
+                const l2 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                if (l2 > 0) {
+                    const t = Math.max(0, Math.min(1, ((cx - p1.x) * (p2.x - p1.x) + (cy - p1.y) * (p2.y - p1.y)) / (l2 * l2)));
+                    const projX = p1.x + t * (p2.x - p1.x);
+                    const projY = p1.y + t * (p2.y - p1.y);
+                    if (Math.hypot(cx - projX, cy - projY) < 12) {
+                        clickedDim = d;
+                        break;
+                    }
+                }
+            }
+
+            if (clickedDim) {
+                selectItem(clickedDim.id, true);
+                return;
+            }
+
+            // Deselect and Pan
+            selectItem(null);
+            state.isPanning = true;
+            state.panStart = { x: clientX - state.panOffset.x, y: clientY - state.panOffset.y };
+        }
+
+        function processMove(cx, cy, clientX, clientY) {
+            const gPos = canvasToGarageCoords(cx, cy);
+
+            if (state.isDrawingDimension && state.currentDimensionTemp) {
+                const snapped = snapToObjectsAndWalls(gPos);
+                state.currentDimensionTemp.x2 = snapped.x;
+                state.currentDimensionTemp.y2 = snapped.y;
+                draw();
+                return;
+            }
+
+            if (state.isDraggingDimensionHandle && state.selectedDimensionId) {
+                const dim = state.dimensions.find(d => d.id === state.selectedDimensionId);
+                if (dim) {
+                    const snapped = snapToObjectsAndWalls(gPos);
+                    if (state.activeDimHandle === 'p1') {
+                        dim.x1 = snapped.x;
+                        dim.y1 = snapped.y;
+                    } else if (state.activeDimHandle === 'p2') {
+                        dim.x2 = snapped.x;
+                        dim.y2 = snapped.y;
+                    }
+                    const dist = Math.hypot(dim.x2 - dim.x1, dim.y2 - dim.y1);
+                    document.getElementById('dimLengthDisplay').textContent = `${dist.toFixed(2)} ${state.unit}`;
+                    draw();
+                }
+                return;
+            }
+
+            if (state.isRotatingItem && state.selectedItemId) {
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) {
+                    const pos = garageToCanvasCoords(state.itemStartRect.x + state.itemStartRect.w / 2, state.itemStartRect.y + state.itemStartRect.h / 2);
+                    const angle = Math.atan2(cy - pos.y, cx - pos.x) * (180 / Math.PI) + 90;
+                    item.rotation = Math.round((angle + 360) % 360 / 5) * 5;
+                    draw();
+                }
+                return;
+            }
+
+            if (state.isResizingItem && state.selectedItemId) {
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) {
+                    const dx = gPos.x - state.dragStartPos.x;
+                    const dy = gPos.y - state.dragStartPos.y;
+                    let newW = state.itemStartRect.w;
+                    let newH = state.itemStartRect.h;
+
+                    if (state.activeHandle === 'r' || state.activeHandle === 'tr' || state.activeHandle === 'br') newW += dx;
+                    if (state.activeHandle === 'b' || state.activeHandle === 'bl' || state.activeHandle === 'br') newH += dy;
+                    if (state.activeHandle === 'tl' || state.activeHandle === 'bl') { newW -= dx; item.x = state.itemStartRect.x + dx; }
+                    if (state.activeHandle === 'tl' || state.activeHandle === 'tr') { newH -= dy; item.y = state.itemStartRect.y + dy; }
+
+                    item.width = Math.max(0.1, state.snapToGrid ? snapValue(newW) : newW);
+                    item.depth = Math.max(0.1, state.snapToGrid ? snapValue(newH) : newH);
+
+                    document.getElementById('editItemWidth').value = item.width.toFixed(2);
+                    document.getElementById('editItemDepth').value = item.depth.toFixed(2);
+                    draw();
+                }
+                return;
+            }
+
+            if (state.isDraggingItem && state.selectedItemId) {
+                const item = state.items.find(i => i.id === state.selectedItemId);
+                if (item) {
+                    let nx = state.itemStartRect.x + (gPos.x - state.dragStartPos.x);
+                    let ny = state.itemStartRect.y + (gPos.y - state.dragStartPos.y);
+
+                    if (state.snapToGrid) {
+                        nx = snapValue(nx);
+                        ny = snapValue(ny);
+                    }
+
+                    // Smooth bound constraining
+                    item.x = Math.max(-item.width * 0.5, Math.min(state.garageWidth - item.width * 0.5, nx));
+                    item.y = Math.max(-item.depth * 0.5, Math.min(state.garageDepth - item.depth * 0.5, ny));
+                    draw();
+                }
+                return;
+            }
+
+            if (state.isPanning) {
+                state.panOffset.x = clientX - state.panStart.x;
+                state.panOffset.y = clientY - state.panStart.y;
+                draw();
+            }
+        }
+
+        // ==========================================
+        // EXPORT & IMPORT JSON
+        // ==========================================
+
+        function exportJSON() {
+            const data = JSON.stringify({
+                version: 1,
+                garageWidth: state.garageWidth,
+                garageDepth: state.garageDepth,
+                unit: state.unit,
+                gridStep: state.gridStep,
+                items: state.items,
+                dimensions: state.dimensions
+            }, null, 2);
+
+            const blob = new Blob([data], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.download = `garage-layout-${Date.now()}.json`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+        }
+
+        function importJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (data.garageWidth && data.garageDepth) {
+                        state.garageWidth = data.garageWidth;
+                        state.garageDepth = data.garageDepth;
+                        state.unit = data.unit || 'm';
+                        state.gridStep = data.gridStep || 0.1;
+                        state.items = data.items || [];
+                        state.dimensions = data.dimensions || [];
+
+                        document.getElementById('garageWidthInput').value = state.garageWidth;
+                        document.getElementById('garageDepthInput').value = state.garageDepth;
+                        updateGridOptions();
+                        resetZoomAndCenter();
+                        saveToLocalStorage();
+                        saveHistoryState();
+                        draw();
+                    }
+                } catch (err) {
+                    console.error('Invalid JSON file format.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportPNG() {
+            if (!canvas) return;
+            // Temporarily clear selection for a clean screenshot
+            const savedSelectedId = state.selectedItemId;
+            const savedSelectedDimId = state.selectedDimensionId;
+            state.selectedItemId = null;
+            state.selectedDimensionId = null;
+            draw();
+
+            const link = document.createElement('a');
+            link.download = `garage-floorplan-${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+
+            // Restore selection state
+            state.selectedItemId = savedSelectedId;
+            state.selectedDimensionId = savedSelectedDimId;
+            draw();
+        }
+
+        // ==========================================
+        // LOCAL STORAGE PERSISTENCE
+        // ==========================================
+
+        function saveToLocalStorage() {
+            try {
+                const layout = {
+                    garageWidth: state.garageWidth,
+                    garageDepth: state.garageDepth,
+                    unit: state.unit,
+                    gridStep: state.gridStep,
+                    items: state.items,
+                    dimensions: state.dimensions
+                };
+                localStorage.setItem('garage_planner_state', JSON.stringify(layout));
+            } catch (e) {
+                console.warn('LocalStorage save failed:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const saved = localStorage.getItem('garage_planner_state');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.garageWidth && parsed.garageDepth) {
+                        state.garageWidth = parsed.garageWidth;
+                        state.garageDepth = parsed.garageDepth;
+                        state.unit = parsed.unit || 'm';
+                        state.gridStep = parsed.gridStep || 0.1;
+                        state.items = parsed.items || [];
+                        state.dimensions = parsed.dimensions || [];
+
+                        document.getElementById('garageWidthInput').value = state.garageWidth;
+                        document.getElementById('garageDepthInput').value = state.garageDepth;
+                        document.getElementById('unitFeetBtn').className = state.unit === 'ft' ? 'py-1 rounded text-xs font-semibold bg-blue-600 text-white' : 'py-1 rounded text-xs font-semibold text-slate-400';
+                        document.getElementById('unitMetersBtn').className = state.unit === 'm' ? 'py-1 rounded text-xs font-semibold bg-blue-600 text-white' : 'py-1 rounded text-xs font-semibold text-slate-400';
+                        document.querySelectorAll('.unit-label').forEach(el => el.textContent = state.unit);
+                        updateGridOptions();
+                    }
+                }
+            } catch (e) {
+                console.warn('LocalStorage load failed:', e);
+            }
+        }
+    </script>
+</body>
+</html>
