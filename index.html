@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Garage Floor Planner</title>
+    <title>MyGaragePlanner</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -55,13 +55,21 @@
                 <i class="fa-solid fa-warehouse text-base"></i>
             </div>
             <div class="hidden sm:block">
-                <h1 class="font-bold text-sm leading-none text-slate-100">GaragePlanner</h1>
+                <h1 class="font-bold text-sm leading-none text-slate-100">MyGaragePlanner</h1>
                 <span class="text-[10px] text-slate-400">2D Layout Tool</span>
             </div>
         </div>
 
         <!-- Toolbar Buttons (Scrollable on small mobile screens) -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 max-w-full">
+            <!-- Buy Me a Coffee Button -->
+            <a href="https://www.buymeacoffee.com/mygarageplanner" target="_blank" rel="noopener noreferrer"
+               title="Buy me a coffee"
+               class="h-[34px] px-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold bg-[#FFDD00] hover:bg-[#ffe433] text-black border border-black/80 rounded-lg transition shrink-0">
+                <i class="fa-solid fa-mug-hot"></i>
+                <span class="hidden md:inline whitespace-nowrap">Buy me a coffee</span>
+            </a>
+
             <!-- Grid Controls -->
             <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-1 text-xs gap-1 shrink-0">
                 <button id="toggleGridBtn" class="px-2 py-1 rounded bg-slate-700 text-blue-400 font-medium flex items-center gap-1 text-xs">
